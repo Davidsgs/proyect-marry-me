@@ -1,3 +1,5 @@
+import { PoweredBy } from "@/components/PoweredBy";
+
 // Piezas del manual de marca compartidas por invitado y panel.
 
 // Arco crema con la parte superior en semicírculo (página «Historia» del manual).
@@ -63,6 +65,7 @@ export function Band({ children, className = "" }: { children: React.ReactNode; 
     return (
         <div className={`bg-oliva-profundo text-crema px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-sm ${className}`}>
             {children}
+            <PoweredBy className="mt-1" />
         </div>
     );
 }

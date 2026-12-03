@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/PoweredBy";
 import Link from "next/link";
 import { Monogram } from "@/components/Monogram";
 
@@ -26,6 +27,9 @@ export function LegalPage({ title, children }: { title: string; children: React.
                     <Link href="/terminos" className="inline-flex min-h-11 items-center hover:text-primary underline">Términos y condiciones</Link>
                     <Link href="/login" className="inline-flex min-h-11 items-center hover:text-primary underline">Entrar a la invitación</Link>
                 </nav>
+                <div className="mt-4 flex justify-center text-on-surface-variant">
+                    <PoweredBy />
+                </div>
             </article>
         </main>
     );

@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/PoweredBy";
 import Countdown from "@/components/Countdown";
 import { Monogram } from "@/components/Monogram";
 import { VENUE, WEDDING_DATE_LABEL, WEDDING_WEEKDAY } from "@/lib/wedding";
@@ -30,6 +31,10 @@ export default async function Home() {
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
       <div className="absolute inset-0 bg-noche/75" aria-hidden />
+
+      <div className="absolute inset-x-0 bottom-0 z-20 flex justify-center pb-[env(safe-area-inset-bottom)] text-crema">
+        <PoweredBy />
+      </div>
 
       <div className="relative z-10 flex flex-col items-center text-center px-4 w-full max-w-3xl min-h-dvh justify-center gap-10 md:gap-14 pt-[max(4rem,env(safe-area-inset-top))] pb-[max(4rem,env(safe-area-inset-bottom))]">
         <div className="space-y-6 animate-rise">

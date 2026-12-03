@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/PoweredBy";
 import { auth } from "@/auth";
 import { WEDDING_DATE_LABEL } from "@/lib/wedding";
 import { redirect } from "next/navigation";
@@ -98,6 +99,10 @@ export default async function SeatingChartPage() {
                         </p>
                     </div>
                 )}
+
+                <div className="mt-10 flex justify-center text-neutral-600 print:hidden">
+                    <PoweredBy />
+                </div>
             </div>
         </div>
     );
