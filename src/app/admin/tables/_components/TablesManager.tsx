@@ -17,6 +17,7 @@ import {
     type DragEndEvent,
     type DragStartEvent,
 } from "@dnd-kit/core";
+import { SortableContext, arrayMove, rectSortingStrategy, useSortable, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { tables as tablesTable, families as familiesTable, users as usersTable } from "@/db/schema";
 import {
@@ -26,9 +27,11 @@ import {
     clearTable,
     assignUserToTable,
     assignFamilyToTable,
+    reorderTableSeats,
 } from "@/app/actions/tables";
 import { declined } from "@/lib/attendance";
-import { Plus, X, UserX, Armchair, Pencil, Trash2, GripVertical, Baby, Smile, List, LayoutGrid, Printer, Eraser, ChevronDown } from "lucide-react";
+import { orderSeats } from "@/lib/seating";
+import { Plus, X, Armchair, Pencil, Trash2, GripVertical, Baby, Smile, List, LayoutGrid, Printer, Eraser, ChevronDown } from "lucide-react";
 import { EmptyState, StatCard, Tabs, btnGhost, btnPrimary, btnSecondary, iconBtn, iconBtnDanger, inputCls, selectCls } from "@/app/admin/_components/ui";
 import { Dialog } from "@/components/Dialog";
 import TablePlan from "./TablePlan";
@@ -48,6 +51,10 @@ interface Props {
 }
 
 const UNASSIGNED = "unassigned";
+
+// Las sillas de una mesa solo se corren cuando se reordena dentro de ella; si
+// llega alguien de «Sin mesa» u otra mesa, no se mueven (entra al soltar).
+const withinTable: SortingStrategy = (args) => (args.activeIndex === -1 ? null : rectSortingStrategy(args));
 
 // A quién se está sentando con el selector de un toque.
 type Picking = { kind: "user"; user: User } | { kind: "family"; family: Family; count: number } | null;
@@ -79,7 +86,11 @@ export default function TablesManager({ initialTables, families, users, floor, c
         useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
     );
 
-    const seatable = useMemo(() => localUsers.filter((u) => u.familyId != null), [localUsers]);
+    // Solo Pendiente o Confirmado: quien avisó que no viene no aparece ni ocupa silla.
+    const seatable = useMemo(
+        () => localUsers.filter((u) => u.familyId != null && !declined(u, families.find((f) => f.id === u.familyId))),
+        [localUsers, families],
+    );
     const membersByTable = useMemo(() => {
         const map = new Map<number, User[]>();
         for (const u of seatable) {
@@ -88,8 +99,10 @@ export default function TablesManager({ initialTables, families, users, floor, c
             arr.push(u);
             map.set(u.tableId, arr);
         }
+        const familyName = (id: number | null) => families.find((f) => f.id === id)?.name ?? "";
+        for (const [id, members] of map) map.set(id, orderSeats(members, familyName));
         return map;
-    }, [seatable]);
+    }, [seatable, families]);
     const unassigned = useMemo(() => seatable.filter((u) => u.tableId == null), [seatable]);
 
     const totalSeats = tables.reduce((sum, t) => sum + t.capacity, 0);
@@ -97,7 +110,7 @@ export default function TablesManager({ initialTables, families, users, floor, c
 
     function handleMove(userId: number, tableId: number | null) {
         mutate(
-            (b) => ({ ...b, users: b.users.map((u) => (u.id === userId ? { ...u, tableId } : u)) }),
+            (b) => ({ ...b, users: b.users.map((u) => (u.id === userId ? { ...u, tableId, seatOrder: null } : u)) }),
             () => assignUserToTable(userId, tableId),
             { error: "No se pudo cambiar de mesa" },
         );
@@ -106,7 +119,7 @@ export default function TablesManager({ initialTables, families, users, floor, c
     function handleMoveFamily(familyId: number, tableId: number | null) {
         if (tableId === null) {
             mutate(
-                (b) => ({ ...b, users: b.users.map((u) => (u.familyId === familyId ? { ...u, tableId: null } : u)) }),
+                (b) => ({ ...b, users: b.users.map((u) => (u.familyId === familyId ? { ...u, tableId: null, seatOrder: null } : u)) }),
                 () => assignFamilyToTable(familyId, null),
                 { error: "No se pudo quitar a la familia de la mesa" },
             );
@@ -118,14 +131,21 @@ export default function TablesManager({ initialTables, families, users, floor, c
         const capacity = table?.capacity ?? 0;
         const occupancyOthers = localUsers.filter((u) => u.tableId === tableId && u.familyId !== familyId).length;
         const available = Math.max(0, capacity - occupancyOthers);
-        const members = localUsers.filter((u) => u.familyId === familyId);
+        const members = seatable.filter((u) => u.familyId === familyId);
         const ordered = [
             ...members.filter((u) => u.tableId === tableId),
             ...members.filter((u) => u.tableId !== tableId),
         ];
         const seatIds = new Set(ordered.slice(0, available).map((u) => u.id));
         mutate(
-            (b) => ({ ...b, users: b.users.map((u) => (u.familyId === familyId ? { ...u, tableId: seatIds.has(u.id) ? tableId : null } : u)) }),
+            (b) => ({
+                ...b,
+                users: b.users.map((u) =>
+                    !members.some((m) => m.id === u.id) || (u.tableId === tableId && seatIds.has(u.id))
+                        ? u
+                        : { ...u, tableId: seatIds.has(u.id) ? tableId : null, seatOrder: null },
+                ),
+            }),
             () => assignFamilyToTable(familyId, tableId),
             { error: "No se pudo sentar a la familia" },
         );
@@ -142,13 +162,34 @@ export default function TablesManager({ initialTables, families, users, floor, c
         if (!over) return;
         const userId = Number(String(active.id).replace("user-", ""));
         const overId = String(over.id);
+        const current = localUsers.find((u) => u.id === userId)?.tableId ?? null;
         let target: number | null;
         if (overId === UNASSIGNED) target = null;
         else if (overId.startsWith("table-")) target = Number(overId.replace("table-", ""));
-        else return;
-        const current = localUsers.find((u) => u.id === userId)?.tableId ?? null;
+        else if (overId.startsWith("user-")) {
+            // Soltado sobre otra persona: en su misma mesa reordena; en otra mesa, se sienta ahí.
+            const overUserId = Number(overId.replace("user-", ""));
+            target = localUsers.find((u) => u.id === overUserId)?.tableId ?? null;
+            if (target != null && target === current) {
+                reorder(target, userId, overUserId);
+                return;
+            }
+        } else return;
         if (current === target) return;
         handleMove(userId, target);
+    }
+
+    function reorder(tableId: number, userId: number, overUserId: number) {
+        const ids = (membersByTable.get(tableId) ?? []).map((u) => u.id);
+        const from = ids.indexOf(userId);
+        const to = ids.indexOf(overUserId);
+        if (from === -1 || to === -1 || from === to) return;
+        const next = arrayMove(ids, from, to);
+        mutate(
+            (b) => ({ ...b, users: b.users.map((u) => (u.tableId === tableId && next.includes(u.id) ? { ...u, seatOrder: next.indexOf(u.id) } : u)) }),
+            () => reorderTableSeats(tableId, next),
+            { error: "No se pudo cambiar el orden" },
+        );
     }
 
     function pickTable(tableId: number | null) {
@@ -250,7 +291,7 @@ export default function TablesManager({ initialTables, families, users, floor, c
                                                     confirmLabel: "Vaciar mesa",
                                                 })) {
                                                     mutate(
-                                                        (b) => ({ ...b, users: b.users.map((u) => (u.tableId === table.id ? { ...u, tableId: null } : u)) }),
+                                                        (b) => ({ ...b, users: b.users.map((u) => (u.tableId === table.id ? { ...u, tableId: null, seatOrder: null } : u)) }),
                                                         () => clearTable(table.id),
                                                         { ok: `Mesa ${table.number} vaciada`, error: "No se pudo vaciar la mesa" },
                                                     );
@@ -483,7 +524,6 @@ function TableCard({
     const over = occupancy > table.capacity;
     const full = occupancy === table.capacity;
     const pct = Math.min(100, Math.round((occupancy / Math.max(1, table.capacity)) * 100));
-    const notComing = members.filter((u) => declined(u, families.find((f) => f.id === u.familyId))).length;
 
     return (
         <div
@@ -510,21 +550,17 @@ function TableCard({
             {over && (
                 <p className="text-sm text-error">Sobra{occupancy - table.capacity === 1 ? "" : "n"} {occupancy - table.capacity}: mueve a alguien o amplía la mesa.</p>
             )}
-            {notComing > 0 && (
-                <p className="flex items-center gap-1.5 text-sm text-on-surface-variant">
-                    <UserX className="w-4 h-4 shrink-0" aria-hidden />
-                    {notComing === 1 ? "1 persona no viene: puedes liberar su silla." : `${notComing} personas no vienen: puedes liberar sus sillas.`}
-                </p>
-            )}
-            <div className="min-h-14 flex flex-wrap gap-1.5 content-start">
-                {members.length === 0 ? (
-                    <p className="text-sm text-on-surface-variant py-3">{canWrite ? "Mesa vacía. Sienta a alguien desde «Sin mesa»." : "Mesa vacía."}</p>
-                ) : (
-                    members.map((u) => (
-                        <SeatedChip key={u.id} user={u} family={families.find((f) => f.id === u.familyId)} canWrite={canWrite} onPick={onPick} onRemove={() => onRemove(u)} />
-                    ))
-                )}
-            </div>
+            <SortableContext items={members.map((u) => `user-${u.id}`)} strategy={withinTable}>
+                <div className="min-h-14 flex flex-wrap gap-1.5 content-start">
+                    {members.length === 0 ? (
+                        <p className="text-sm text-on-surface-variant py-3">{canWrite ? "Mesa vacía. Sienta a alguien desde «Sin mesa»." : "Mesa vacía."}</p>
+                    ) : (
+                        members.map((u) => (
+                            <SeatedChip key={u.id} user={u} family={families.find((f) => f.id === u.familyId)} canWrite={canWrite} onPick={onPick} onRemove={() => onRemove(u)} />
+                        ))
+                    )}
+                </div>
+            </SortableContext>
 
             {canWrite && (
                 <div className="flex items-center justify-end gap-0.5 mt-auto pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
@@ -556,27 +592,21 @@ function SeatedChip({
     onPick?: (p: Picking) => void;
     onRemove: () => void;
 }) {
-    const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: `user-${user.id}`, disabled: !canWrite });
-    const style = transform ? { transform: CSS.Translate.toString(transform) } : undefined;
-    const out = declined(user, family);
-    const name = (
-        <span className={`truncate max-w-32 ${out ? "line-through text-on-surface-variant" : ""}`}>
-            {user.name} {user.lastName}
-            {out && <span className="sr-only"> (no viene)</span>}
-        </span>
-    );
+    // Ordenable: arrastrarlo dentro de su mesa cambia el orden; a otra mesa, lo cambia de mesa.
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `user-${user.id}`, disabled: !canWrite });
+    const style = { transform: CSS.Translate.toString(transform), transition };
+    const name = <span className="truncate max-w-32">{user.name} {user.lastName}</span>;
 
     if (!canWrite) {
         return (
-            <span title={out ? `${family?.name ?? ""} · No viene` : family?.name ?? ""} className="flex items-center gap-1.5 min-h-10 pointer-fine:min-h-8 px-3 rounded-lg bg-surface-container-lowest text-on-surface text-sm shadow-sm">
-                {out && <UserX className="w-3.5 h-3.5 text-on-surface-variant shrink-0" aria-hidden />}
+            <span title={family?.name ?? ""} className="flex items-center gap-1.5 min-h-10 pointer-fine:min-h-8 px-3 rounded-lg bg-surface-container-lowest text-on-surface text-sm shadow-sm">
                 {name}
                 <AgeMark category={user.ageCategory as AgeCategory} />
             </span>
         );
     }
     return (
-        <span ref={setNodeRef} style={style} className={`flex items-center rounded-lg bg-surface-container-lowest shadow-sm ${isDragging ? "opacity-40" : ""}`} title={out ? `${family?.name ?? ""} · No viene` : family?.name ?? ""}>
+        <span ref={setNodeRef} style={style} className={`flex items-center rounded-lg bg-surface-container-lowest shadow-sm ${isDragging ? "opacity-40" : ""}`} title={family?.name ?? ""}>
             <button
                 type="button"
                 {...listeners}
@@ -586,7 +616,6 @@ function SeatedChip({
                 className="flex items-center gap-1.5 min-h-10 pointer-fine:min-h-8 pl-3 pr-1 text-sm text-on-surface cursor-pointer pointer-fine:cursor-grab active:cursor-grabbing touch-manipulation"
             >
                 <GripVertical className="w-3.5 h-3.5 text-on-surface-variant shrink-0 hidden pointer-fine:block" aria-hidden />
-                {out && <UserX className="w-3.5 h-3.5 text-on-surface-variant shrink-0" aria-hidden />}
                 {name}
                 <AgeMark category={user.ageCategory as AgeCategory} />
             </button>

@@ -8,6 +8,7 @@ import { byInvitation } from "@/lib/virtual";
 import PrintButton from "./PrintButton";
 import { dietaryText } from "@/lib/diet";
 import { declined } from "@/lib/attendance";
+import { orderSeats } from "@/lib/seating";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +27,10 @@ export default async function SeatingChartPage() {
 
     const familyOf = (id: number | null) => families.find((f) => f.id === id);
     const familyName = (id: number | null) => familyOf(id)?.name ?? "Sin familia";
-    const membersOf = (tableId: number) =>
-        users
-            .filter((u) => u.tableId === tableId && u.familyId != null)
-            .sort((a, b) => a.fullname.localeCompare(b.fullname));
-    const unassigned = users.filter((u) => u.tableId == null && u.familyId != null);
+    // Mismo criterio que Mesas: quien avisó que no viene no figura, y el orden es el de la mesa.
+    const seatable = users.filter((u) => u.familyId != null && !declined(u, familyOf(u.familyId)));
+    const membersOf = (tableId: number) => orderSeats(seatable.filter((u) => u.tableId === tableId), (id) => familyOf(id)?.name ?? "");
+    const unassigned = seatable.filter((u) => u.tableId == null);
 
     return (
         <div className="min-h-dvh bg-white text-neutral-900 print:bg-white">
@@ -49,7 +49,6 @@ export default async function SeatingChartPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5 print:grid-cols-2 print:gap-4">
                         {tables.map((table) => {
                             const members = membersOf(table.id);
-                            const notComing = members.filter((m) => declined(m, familyOf(m.familyId))).length;
                             return (
                                 <div
                                     key={table.id}
@@ -62,7 +61,6 @@ export default async function SeatingChartPage() {
                                         </h2>
                                         <span className="text-xs tabular-nums text-neutral-600">
                                             {members.length}/{table.capacity}
-                                            {notComing > 0 && ` · ${notComing} no ${notComing === 1 ? "viene" : "vienen"}`}
                                         </span>
                                     </div>
                                     {members.length === 0 ? (
@@ -73,11 +71,10 @@ export default async function SeatingChartPage() {
                                                 <li key={m.id} className="flex justify-between gap-2">
                                                     <span>
                                                         <span className="text-neutral-500 mr-2 tabular-nums">{i + 1}.</span>
-                                                        <span className={declined(m, familyOf(m.familyId)) ? "line-through text-neutral-500" : ""}>{m.name} {m.lastName}</span>
+                                                        <span>{m.name} {m.lastName}</span>
                                                         {AGE_TAG[m.ageCategory] && (
                                                             <span className="text-neutral-600"> ({AGE_TAG[m.ageCategory]})</span>
                                                         )}
-                                                        {declined(m, familyOf(m.familyId)) && <span className="ml-1 text-xs text-neutral-600"> · no viene</span>}
                                                         {dietaryText(m.dietary, m.dietaryNote) && (
                                                             <span className="ml-1 text-xs font-medium"> · {dietaryText(m.dietary, m.dietaryNote)}</span>
                                                         )}

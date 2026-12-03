@@ -1,8 +1,9 @@
 "use server";
 
 import { db } from "@/db";
-import { eventConfig, layoutPositions, tables, users } from "@/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { eventConfig, families, layoutPositions, tables, users } from "@/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import { declined } from "@/lib/attendance";
 import { revalidatePath, updateTag } from "next/cache";
 import { cachedTables, cachedUsers, getTablesVisible } from "@/lib/data";
 import { auth } from "@/auth";
@@ -68,7 +69,7 @@ export async function deleteTable(id: number) {
     // ADD COLUMN, which in SQLite carries no ON DELETE action, so orphaned rows
     // would otherwise keep pointing at the deleted table and vanish from the UI.
     await db.batch([
-        db.update(users).set({ tableId: null }).where(eq(users.tableId, id)),
+        db.update(users).set({ tableId: null, seatOrder: null }).where(eq(users.tableId, id)),
         db.delete(layoutPositions).where(eq(layoutPositions.tableId, id)),
         db.delete(tables).where(eq(tables.id, id)),
     ]);
@@ -80,7 +81,7 @@ export async function clearTable(id: number) {
     if (!hasPermission(session?.user?.permissions, "tables.write")) {
         throw new Error("Sin permisos");
     }
-    await db.update(users).set({ tableId: null }).where(eq(users.tableId, id));
+    await db.update(users).set({ tableId: null, seatOrder: null }).where(eq(users.tableId, id));
     invalidateTables();
 }
 
@@ -89,7 +90,8 @@ export async function assignUserToTable(userId: number, tableId: number | null) 
     if (!hasPermission(session?.user?.permissions, "tables.write")) {
         throw new Error("Sin permisos");
     }
-    await db.update(users).set({ tableId }).where(eq(users.id, userId));
+    // Al cambiar de mesa pierde el orden manual: se ubica junto a su familia (src/lib/seating.ts).
+    await db.update(users).set({ tableId, seatOrder: null }).where(eq(users.id, userId));
     invalidateTables();
 }
 
@@ -106,7 +108,7 @@ export async function assignFamilyToTable(familyId: number, tableId: number | nu
     }
 
     if (tableId === null) {
-        await db.update(users).set({ tableId: null }).where(eq(users.familyId, familyId));
+        await db.update(users).set({ tableId: null, seatOrder: null }).where(eq(users.familyId, familyId));
         invalidateTables();
         return;
     }
@@ -114,11 +116,15 @@ export async function assignFamilyToTable(familyId: number, tableId: number | nu
     const table = await db.select().from(tables).where(eq(tables.id, tableId)).get();
     if (!table) throw new Error("Mesa no encontrada");
 
-    const allUsers = await db.select().from(users).all();
+    const [allUsers, family] = await Promise.all([
+        db.select().from(users).all(),
+        db.select().from(families).where(eq(families.id, familyId)).get(),
+    ]);
     const occupancyOthers = allUsers.filter((u) => u.tableId === tableId && u.familyId !== familyId).length;
     const available = Math.max(0, table.capacity - occupancyOthers);
 
-    const members = allUsers.filter((u) => u.familyId === familyId);
+    // Quien avisó que no viene no se sienta.
+    const members = allUsers.filter((u) => u.familyId === familyId && !declined(u, family));
     // Members already at this table keep their seat first, so a re-run doesn't
     // needlessly evict someone who already fit.
     const ordered = [
@@ -128,9 +134,26 @@ export async function assignFamilyToTable(familyId: number, tableId: number | nu
     const seatIds = ordered.slice(0, available).map((u) => u.id);
     const unseatIds = ordered.slice(available).map((u) => u.id);
 
-    if (seatIds.length > 0) await db.update(users).set({ tableId }).where(inArray(users.id, seatIds));
-    if (unseatIds.length > 0) await db.update(users).set({ tableId: null }).where(inArray(users.id, unseatIds));
+    // Quien ya estaba en esa mesa conserva su lugar; quien llega entra junto a su familia.
+    const moved = seatIds.filter((id) => allUsers.find((u) => u.id === id)?.tableId !== tableId);
+    if (moved.length > 0) await db.update(users).set({ tableId, seatOrder: null }).where(inArray(users.id, moved));
+    if (unseatIds.length > 0) await db.update(users).set({ tableId: null, seatOrder: null }).where(inArray(users.id, unseatIds));
 
+    invalidateTables();
+}
+
+/** Guarda el orden manual de una mesa: `userIds` en el orden en que se sientan. */
+export async function reorderTableSeats(tableId: number, userIds: number[]) {
+    const session = await auth();
+    if (!hasPermission(session?.user?.permissions, "tables.write")) {
+        throw new Error("Sin permisos");
+    }
+    if (userIds.length === 0) return;
+    // Acotado a quien está en esa mesa, aunque el cliente envíe otros ids.
+    const [first, ...rest] = userIds.map((id, i) =>
+        db.update(users).set({ seatOrder: i }).where(and(eq(users.id, id), eq(users.tableId, tableId))),
+    );
+    await db.batch([first, ...rest]);
     invalidateTables();
 }
 
