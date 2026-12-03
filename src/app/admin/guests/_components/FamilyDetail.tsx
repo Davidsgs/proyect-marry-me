@@ -122,7 +122,13 @@ export default function FamilyDetail({
                 users: moving
                     ? d.users.filter((u) => u.familyId !== family.id)
                     : data.globalRsvpStatus
-                        ? d.users.map((u) => (u.familyId === family.id ? { ...u, isConfirmed: data.globalRsvpStatus === "CONFIRMED" } : u))
+                        ? d.users.map((u) =>
+                              u.familyId !== family.id
+                                  ? u
+                                  : data.globalRsvpStatus === "DECLINED"
+                                    ? { ...u, isConfirmed: false, tableId: null, seatOrder: null }
+                                    : { ...u, isConfirmed: data.globalRsvpStatus === "CONFIRMED" },
+                          )
                         : d.users,
             }),
             () => updateFamily(family.id, data),
