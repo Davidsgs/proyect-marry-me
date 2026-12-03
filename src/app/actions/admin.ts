@@ -182,7 +182,10 @@ export async function updateFamily(id: number, data: { name?: string; alias?: st
             const actor = await rsvpActor(session?.user?.id, null);
             await db.batch([
                 write,
-                db.update(users).set({ isConfirmed: attending }).where(eq(users.familyId, id)),
+                // No asiste: además se liberan sus sillas en Mesas.
+                db.update(users)
+                    .set(data.globalRsvpStatus === "DECLINED" ? { isConfirmed: false, tableId: null, seatOrder: null } : { isConfirmed: attending })
+                    .where(eq(users.familyId, id)),
                 rsvpEventInsert({
                     familyId: id,
                     status: data.globalRsvpStatus,

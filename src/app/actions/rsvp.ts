@@ -85,7 +85,8 @@ export async function updateFamilyRsvp(familyId: number, status: 'PENDING' | 'CO
             .where(eq(families.id, familyId)),
         ...updates.map((update) =>
             db.update(users)
-                .set({ isConfirmed: update.isConfirmed, dietary: update.dietary, dietaryNote: update.dietaryNote })
+                // Quien no viene libera su silla en Mesas.
+                .set({ isConfirmed: update.isConfirmed, dietary: update.dietary, dietaryNote: update.dietaryNote, ...(update.isConfirmed ? {} : { tableId: null, seatOrder: null }) })
                 .where(and(eq(users.id, update.userId), eq(users.familyId, familyId))),
         ),
     ]);

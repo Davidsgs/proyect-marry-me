@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/PoweredBy";
 import { auth, signOut } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -61,6 +62,9 @@ export default async function WelcomePage() {
                         Cerrar sesión
                     </button>
                 </form>
+            </div>
+            <div className="absolute inset-x-0 bottom-0 flex justify-center pb-[env(safe-area-inset-bottom)]">
+                <PoweredBy />
             </div>
         </main>
     );

@@ -26,7 +26,7 @@ export default async function TablesPage() {
 
     return (
         <div className="max-w-6xl mx-auto space-y-10">
-            <PageHeader title="Mesas" description="Toca a cada invitado para elegir su mesa (o arrástralo con el ratón). En «Plano» dibujas cada área con sus mesas, la pista, el DJ o la mesa dulce, y pruebas distintas distribuciones." />
+            <PageHeader title="Mesas" description="Toca a cada invitado para elegir su mesa (o arrástralo con el ratón). Dentro de una mesa, las familias van juntas; arrastra a alguien sobre otra persona de su mesa para cambiar el orden. Quien avisó que no viene no aparece. En «Plano» dibujas cada área con sus mesas, la pista, el DJ o la mesa dulce, y pruebas distintas distribuciones." />
 
             <TablesVisibility initial={visible} canWrite={hasPermission(perms, "tables.write")} />
 

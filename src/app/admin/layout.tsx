@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/PoweredBy";
 import { auth } from "@/auth";
 import { WEDDING_DATE_LABEL } from "@/lib/wedding";
 import { Monogram } from "@/components/Monogram";
@@ -42,6 +43,9 @@ export default async function AdminLayout({
         <NoticeProvider>
           <ConfirmProvider>{children}</ConfirmProvider>
         </NoticeProvider>
+        <div className="mt-12 flex justify-center text-on-surface-variant">
+          <PoweredBy />
+        </div>
       </main>
 
       <AdminMobileNav permissions={session?.user?.permissions} />

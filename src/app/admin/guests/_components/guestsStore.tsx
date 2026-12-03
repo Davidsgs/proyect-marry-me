@@ -25,7 +25,7 @@ export const nowSql = () => new Date().toISOString().slice(0, 19).replace("T", "
 export function draftUser(id: number, data: Partial<User> & Pick<User, "name">): User {
     const lastName = data.lastName ?? "";
     return {
-        id, email: null, alias: null, lastName, fullname: `${data.name} ${lastName}`.trim(), familyId: null, tableId: null,
+        id, email: null, alias: null, lastName, fullname: `${data.name} ${lastName}`.trim(), familyId: null, tableId: null, seatOrder: null,
         role: "GUEST", ageCategory: "ADULT", isConfirmed: false, dietary: "NONE", dietaryNote: "",
         createdAt: nowSql(), updatedAt: nowSql(), ...data,
     };
