@@ -27,6 +27,8 @@ export const users = sqliteTable("users", {
   alias: text("alias").unique(),
   familyId: integer("family_id").references((): AnySQLiteColumn => families.id, { onDelete: 'cascade' }),
   tableId: integer("table_id").references((): AnySQLiteColumn => tables.id, { onDelete: 'set null' }),
+  // Lugar dentro de la mesa si se reordenó a mano (src/lib/seating.ts); nulo = orden automático por familia.
+  seatOrder: integer("seat_order"),
   role: text("role", { enum: ["ADMIN", "MAIN_GUEST", "GUEST"] }).default("GUEST").notNull(),
   ageCategory: text("age_category", { enum: ["BABY", "CHILD", "ADULT"] }).default("ADULT").notNull(),
   isConfirmed: integer("is_confirmed", { mode: 'boolean' }).default(false),
