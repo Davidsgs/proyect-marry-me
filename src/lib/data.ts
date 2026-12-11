@@ -103,3 +103,10 @@ export async function getRsvpDeadline(): Promise<Date | null> {
     const date = new Date(value);
     return isNaN(date.getTime()) ? null : date;
 }
+
+// Marca de la última escritura, para la consulta periódica del panel (LiveRefresh).
+// No va a la base: el valor se recalcula solo cuando un guardado invalida alguno
+// de estos tags, así que cambia exactamente cuando cambió algo. Un tag nuevo de
+// datos que se muestran en el panel tiene que sumarse aquí.
+export const LIVE_TAGS = ["config", "families", "faq", "finance", "floor", "menu", "permissions", "schedule", "tables", "tasks", "users", "wedding-party"];
+export const cachedLiveVersion = unstable_cache(async () => Date.now(), ["live-version"], { tags: LIVE_TAGS });

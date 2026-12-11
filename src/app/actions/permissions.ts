@@ -5,7 +5,7 @@ import { users, permissions, userPermissions } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { hasPermission, BASELINE_ADMIN_PERMS } from "@/lib/permissions";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
 export interface PermissionDef {
   id: number;
@@ -124,5 +124,6 @@ export async function setUserPermission(
       .where(and(eq(userPermissions.userId, targetUserId), eq(userPermissions.permissionId, perm.id)));
   }
 
+  updateTag("permissions"); // avisa a otros paneles abiertos (LiveRefresh)
   revalidatePath("/admin/settings");
 }
