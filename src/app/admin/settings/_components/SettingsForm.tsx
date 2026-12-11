@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDraft } from "@/app/admin/_components/draft";
 import { setConfig } from "@/app/actions/config";
 import { Save } from "lucide-react";
 import { btnPrimary, inputCls } from "@/app/admin/_components/ui";
@@ -8,8 +8,7 @@ import { useNotify } from "@/app/admin/_components/Notice";
 
 export default function SettingsForm({ initialDeadline }: { initialDeadline: string | null }) {
   const notify = useNotify();
-  const [deadline, setDeadline] = useState(initialDeadline || "");
-  const [saved, setSaved] = useState(initialDeadline || "");
+  const [deadline, setDeadline, saved, setSaved] = useDraft(initialDeadline || "");
 
   // Optimista: el campo no se bloquea mientras se guarda; si falla, vuelve el valor anterior.
   const handleSubmit = (e: React.FormEvent) => {
