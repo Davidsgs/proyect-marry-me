@@ -4,6 +4,7 @@ import { WEDDING_DATE_LABEL } from "@/lib/wedding";
 import { Monogram } from "@/components/Monogram";
 import { redirect } from "next/navigation";
 import AdminSidebar from "./_components/AdminSidebar";
+import LiveRefresh from "./_components/LiveRefresh";
 import AdminMobileNav from "./_components/AdminMobileNav";
 import AdminMobileHeaderActions from "./_components/AdminMobileHeaderActions";
 import { hasPermission } from "@/lib/permissions";
@@ -49,6 +50,7 @@ export default async function AdminLayout({
       </main>
 
       <AdminMobileNav permissions={session?.user?.permissions} />
+      <LiveRefresh />
     </div>
   );
 }

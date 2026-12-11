@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDraft } from "@/app/admin/_components/draft";
 import { GrowText } from "@/components/GrowText";
 import { setConfig } from "@/app/actions/config";
 import { RotateCcw, Save } from "lucide-react";
@@ -13,8 +13,7 @@ import { ADULTS_NOTE_DEFAULT, ADULTS_NOTE_MAX } from "@/lib/wedding";
 // Guardado optimista: si falla, vuelve el texto anterior.
 export default function AdultsNoteForm({ initial }: { initial: string }) {
   const notify = useNotify();
-  const [text, setText] = useState(initial || ADULTS_NOTE_DEFAULT);
-  const [saved, setSaved] = useState(initial || ADULTS_NOTE_DEFAULT);
+  const [text, setText, saved, setSaved] = useDraft(initial || ADULTS_NOTE_DEFAULT);
   const dirty = text.trim() !== saved.trim();
 
   function handleSubmit(e: React.FormEvent) {

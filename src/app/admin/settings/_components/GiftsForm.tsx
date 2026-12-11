@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDraft } from "@/app/admin/_components/draft";
 import { GrowText } from "@/components/GrowText";
 import { setConfig } from "@/app/actions/config";
 import { Save } from "lucide-react";
@@ -13,8 +14,7 @@ const KEYS: Record<keyof Gifts, string> = { holder: "gift_holder", alias: "gift_
 // Datos de la sección «Regalos» de la invitación. Si alias y CBU quedan vacíos, la sección no aparece.
 export default function GiftsForm({ initial }: { initial: Gifts }) {
   const notify = useNotify();
-  const [data, setData] = useState(initial);
-  const [saved, setSaved] = useState(initial);
+  const [data, setData, saved, setSaved] = useDraft(initial, (a, b) => (Object.keys(KEYS) as (keyof Gifts)[]).every((k) => a[k] === b[k]));
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof Gifts) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setData((d) => ({ ...d, [k]: e.target.value }));
 

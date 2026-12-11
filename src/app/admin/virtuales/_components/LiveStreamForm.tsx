@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDraft } from "@/app/admin/_components/draft";
 import { ExternalLink, Save } from "lucide-react";
 import { setLiveStreamUrl } from "@/app/actions/virtual";
 import { btnGhost, btnPrimary, inputCls } from "@/app/admin/_components/ui";
@@ -11,8 +11,7 @@ import { parseStreamUrl } from "@/lib/virtual";
 // si falla, vuelve el enlace anterior.
 export default function LiveStreamForm({ initial, canWrite }: { initial: string; canWrite: boolean }) {
     const notify = useNotify();
-    const [url, setUrl] = useState(initial);
-    const [saved, setSaved] = useState(initial);
+    const [url, setUrl, saved, setSaved] = useDraft(initial);
     const clean = url.trim();
     const invalid = clean !== "" && parseStreamUrl(clean) === null;
     const dirty = clean !== saved;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDraft } from "@/app/admin/_components/draft";
 import { Save } from "lucide-react";
 import { setConfig } from "@/app/actions/config";
 import { btnPrimary, inputCls } from "@/app/admin/_components/ui";
@@ -12,8 +12,7 @@ import { STORY_MAX } from "@/lib/wedding";
 // Guardado optimista: si falla, vuelve el texto anterior.
 export default function StoryForm({ initial }: { initial: string }) {
   const notify = useNotify();
-  const [text, setText] = useState(initial);
-  const [saved, setSaved] = useState(initial);
+  const [text, setText, saved, setSaved] = useDraft(initial);
   const dirty = text.trim() !== saved.trim();
 
   function handleSubmit(e: React.FormEvent) {

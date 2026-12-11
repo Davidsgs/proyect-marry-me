@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
+import { useDraft } from "@/app/admin/_components/draft";
 import { Eye, EyeOff } from "lucide-react";
 import { setTablesVisible } from "@/app/actions/tables";
 import { useNotify } from "@/app/admin/_components/Notice";
@@ -9,7 +10,7 @@ import { useNotify } from "@/app/admin/_components/Notice";
 // «Estamos organizando las mesas». Optimista: si falla, vuelve al estado anterior.
 export default function TablesVisibility({ initial, canWrite }: { initial: boolean; canWrite: boolean }) {
     const notify = useNotify();
-    const [visible, setVisible] = useState(initial);
+    const [visible, setVisible] = useDraft(initial);
     const [, startTransition] = useTransition();
     const Icon = visible ? Eye : EyeOff;
 
